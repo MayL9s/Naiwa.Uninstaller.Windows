@@ -41,6 +41,8 @@ IDLE_BEFORE_WANDER = (18000, 42000)
 CHEER_IDLE = (20 * 60, 40 * 60)      # 这么久没人喂，自己比个耶
 ROCKET_SPEED = 520.0                 # 失控火箭的名义速度，别再快了
 SPIN_MOVE_SPEED = 330.0              # 边转边飘的速度，慢慢来
+# 飞行时窗口要留够旋转的对角线，否则转起来会被窗口切掉、看着像忽大忽小
+FLIGHT_PAD = round((math.hypot(126, 158) + 10) / 126, 2)
 # 四视图顺序：0 正面、1 朝左、2 背面、3 朝右
 TURN_THROUGH_BACK = {1: (1, 2, 3), -1: (3, 2, 1)}
 SPIN_MS = (1700, 2800)
@@ -470,7 +472,7 @@ class PetWindow(QWidget):
         self.busy = True
         self.state = state
         self.bubble.hide()
-        self._set_pad(1.45)
+        self._set_pad(FLIGHT_PAD)
         self._fly_anim = anim
         self._fly_speed = speed
         self._fly_fps = fps
