@@ -59,22 +59,22 @@ macOS 版「奶蛙文件删除器」的 Windows 重写，用 Python + PySide6 �
 
 ### 直接下载
 
-到 [Releases](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest) 下最新的包。便携版和安装版功能完全一样，只差启动方式：
+到 [Releases](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest) 下最新的包。三个包功能完全一样，只差怎么装：
 
 | 包 | 冷启动 | 说明 |
 | --- | --- | --- |
+| [安装版](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest/download/Naiwa-Uninstaller-1.3-setup-win64.exe) | 约 0.3 秒 | 单个安装包，选目录、开始菜单快捷方式、可选桌面图标/开机启动，控制面板里能卸载 |
 | [便携版](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest/download/Naiwa-Uninstaller-1.3-portable-win64.exe) | 约 1.2 秒 | 单个 exe，下载直接双击跑，不用解压，不写注册表 |
-| [安装版](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest/download/Naiwa-Uninstaller-1.3-setup-win64.zip) | 约 0.3 秒 | `onedir` 文件夹，双击 `安装.bat` 装到用户目录并建快捷方式 |
-| [分享版](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest/download/Naiwa-Uninstaller-1.3-signed-share-win64.zip) | 约 1.2 秒 | 便携版 + 自签名证书和 `信任奶蛙证书.bat`，给朋友用少一次拦截 |
+| [分享版](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest/download/Naiwa-Uninstaller-1.3-signed-share-win64.zip) | 约 1.2 秒 | 便携 exe + 自签名证书 + `信任奶蛙证书.bat`，给不方便跑安装包的人 |
 
-校验：`SHA256SUMS.txt` 和压缩包一起挂在 Release 上，`certutil -hashfile <文件> SHA256` 对一下。
+校验：`SHA256SUMS.txt` 和安装包一起挂在 Release 上，`certutil -hashfile <文件> SHA256` 对一下。
 
-单文件版每次启动都要把 43MB 解包到临时目录，安装版省掉了这一步，所以快了近 4 倍。
-不想要了运行 `卸载.bat`，会清掉程序、快捷方式和设置。
+安装版装到 `%LOCALAPPDATA%\Programs\NaiwaFileDeleter`，不要管理员权限；卸载走「应用和功能」或开始菜单里的「卸载 奶蛙文件删除器」，会问你要不要连设置一起删。
+单文件便携版每次启动都要把 43MB 解包到临时目录，安装版省掉这一步，所以快了近 4 倍。
 
 首次运行 Windows 可能提示「未知发布者」或「Windows 已保护你的电脑」：
 
-- 分享包里的 `信任奶蛙证书.bat` 双击一次（把自签名证书装进当前用户），之后不再提示
+- 安装包勾上「信任奶蛙的自签名证书」，装完就不再提示；分享包里的 `信任奶蛙证书.bat` 效果一样
 - 或者点「更多信息 → 仍要运行」，一样能用
 
 自签名只适合小范围分享。要公开发布，建议购买 OV/EV 代码签名证书，
@@ -97,9 +97,15 @@ pyinstaller --noconfirm --onefile --windowed --name "奶蛙文件删除器" \
 # 安装版（onedir，启动快）
 pyinstaller --noconfirm --onedir --windowed --name "奶蛙文件删除器" \
   --icon assets/naiwa.ico --add-data "assets;assets" run.py
+
+# 签名（本机自签名证书，Cert:\CurrentUser\My 里那张）
+powershell -ExecutionPolicy Bypass -File tools/sign-local.ps1
+
+# 打安装包（需要 Inno Setup 6，ISCC 在 %LOCALAPPDATA%\Programs\Inno Setup 6）
+"%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" installer\Naiwa-Uninstaller.iss
 ```
 
-Windows 命令行里续行符是 `^`，在 PowerShell 里用反引号。
+Windows 命令行里续行符是 `^`，在 PowerShell 里用反引号。安装包输出到 `dist\installer\`。
 
 ### 素材
 
