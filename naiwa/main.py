@@ -80,7 +80,7 @@ class NaiwaApp:
             self.config.set("tray_tip_shown", True)
 
         if self.paths:
-            QTimer.singleShot(500, lambda: self.pet.offer(self.paths, in_place=True))
+            QTimer.singleShot(500, lambda: self.pet.offer(self.paths))
 
     # ---------- 菜单 ----------
 
@@ -265,7 +265,7 @@ class NaiwaApp:
 
         paths = message.get("paths") or []
         if message.get("cmd") == "feed" and paths:
-            QTimer.singleShot(150, lambda: self.pet.offer(paths, in_place=True))
+            QTimer.singleShot(150, lambda: self.pet.offer(paths))
         connection.disconnectFromServer()
 
     # ---------- 退出 ----------

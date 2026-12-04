@@ -18,7 +18,7 @@ OUT = ROOT / "assets"
 SCALE = 3
 
 FRAMES = ["idle.png", "mouth.png", "chew.png", "swallow.png"]
-DIRS = ["Walk", "Laugh"]
+DIRS = ["Walk", "Run", "Laugh"]
 
 
 def resize_premultiplied(image: Image.Image, size: tuple[int, int]) -> Image.Image:

@@ -9,6 +9,7 @@ BASE_W = 110
 BASE_H = 158
 
 WALK_FRAMES = 8
+RUN_FRAMES = 8
 LAUGH_FRAMES = 60
 
 
@@ -32,6 +33,8 @@ class Assets:
     def _frame_names(kind: str) -> list[str]:
         if kind == "walk":
             return [f"Walk/walk_{i:03d}.png" for i in range(WALK_FRAMES)]
+        if kind == "run":
+            return [f"Run/run_{i:03d}.png" for i in range(RUN_FRAMES)]
         if kind == "laugh":
             return [f"Laugh/laugh_{i:03d}.png" for i in range(LAUGH_FRAMES)]
         return [f"{kind}.png"]
@@ -69,7 +72,7 @@ class Assets:
         return self._mirrored[key]
 
     def preload(self, scale: float) -> None:
-        for kind in ("idle", "mouth", "chew", "swallow", "walk", "laugh"):
+        for kind in ("idle", "mouth", "chew", "swallow", "walk", "run", "laugh"):
             self.frames(kind, scale)
 
     def icon(self) -> QPixmap:

@@ -10,6 +10,7 @@ from ctypes import wintypes
 from PySide6.QtCore import (
     QElapsedTimer,
     QPoint,
+    QPointF,
     QRect,
     QStandardPaths,
     Qt,
@@ -17,15 +18,22 @@ from PySide6.QtCore import (
     QTimer,
     Signal
 )
-from PySide6.QtGui import QCursor, QGuiApplication, QPainter
+from PySide6.QtGui import (
+    QColor,
+    QCursor,
+    QGuiApplication,
+    QPainter,
+    QPolygonF,
+)
 from PySide6.QtWidgets import QApplication, QFileDialog, QMenu, QWidget
 
 from .assets import BASE_H, BASE_W, Assets
 from .bubble import Bubble
 from .config import Config
+from .desktop import desktop_icon_center
 from .i18n import I18n
-from .picker import PointPicker
 from .sound import Sound
+from .spotlight import Spotlight
 from .trash import delete_to_recycle_bin, guard_reason, is_network_path
 
 IDLE_BEFORE_WANDER = (18000, 42000)
@@ -100,7 +108,16 @@ class PetWindow(QWidget):
         self._batch_total = 0
         self._worker: _DeleteWorker | None = None
         self._meal_token = 0
-        self._picker: PointPicker | None = None
+
+        # 「跑到文件旁边问一句」用到的状态
+        self.spotlight = Spotlight()
+        self._point_to: QPoint | None = None
+        self._food_hint: QPoint | None = None
+        self._home: QPoint | None = None
+        self._pulse = 0.0
+        self._pulse_timer = QTimer(self)
+        self._pulse_timer.setInterval(90)
+        self._pulse_timer.timeout.connect(self._on_pulse)
 
         self._press_global: QPoint | None = None
         self._press_origin = QPoint()
@@ -180,13 +197,44 @@ class PetWindow(QWidget):
         painter.drawPixmap(
             0, 0, self.assets.frame(self._kind, self._index, self.scale, self.facing)
         )
+        if self._point_to is not None and self.state != "eat":
+            self._paint_pointer(painter)
+
+    def _paint_pointer(self, painter: QPainter) -> None:
+        """在身体朝目标那一侧画三个呼吸的小箭头，当作「指着它」。"""
+        center = self.geometry().center()
+        dx = self._point_to.x() - center.x()
+        dy = self._point_to.y() - center.y()
+        if abs(dx) < 1 and abs(dy) < 1:
+            return
+        norm = math.hypot(dx, dy) or 1.0
+        ux, uy = dx / norm, dy / norm
+
+        inset = max(9.0, 7.0 * self.scale)
+        edge_x = self.width() - inset if ux >= 0 else inset
+        base_y = self.height() * 0.54
+        forward = 1 if ux >= 0 else -1
+        painter.setPen(Qt.PenStyle.NoPen)
+        for i in range(3):
+            phase = (self._pulse + i * 0.16) % 1.0
+            alpha = int(90 + 140 * max(0.0, math.sin(phase * math.tau)))
+            painter.setBrush(QColor(255, 190, 40, min(235, max(45, alpha))))
+            cy = base_y + (i - 1) * (self.height() * 0.075)
+            size = 3.6 + self.scale * 2.0
+            painter.drawPolygon(
+                QPolygonF(
+                    [
+                        QPointF(edge_x + forward * size * 0.5, cy),
+                        QPointF(edge_x - forward * size * 0.9, cy - size),
+                        QPointF(edge_x - forward * size * 0.9, cy + size),
+                    ]
+                )
+            )
 
     def moveEvent(self, event) -> None:
         super().moveEvent(event)
         if self.bubble.isVisible():
             self.bubble.attach(self.geometry())
-        if self._picker is not None and self._picker.isVisible():
-            pass
 
     def closeEvent(self, event) -> None:
         self._save_position()
@@ -220,7 +268,9 @@ class PetWindow(QWidget):
 
     # ---------- 行走 ----------
 
-    def _walk_to_position(self, dest: QPoint, on_arrive, speed: float = 360.0) -> None:
+    def _walk_to_position(
+        self, dest: QPoint, on_arrive, speed: float = 360.0, run: bool = False
+    ) -> None:
         if self.busy:
             return
         dest = self._clamp(dest)
@@ -242,15 +292,11 @@ class PetWindow(QWidget):
         self._walk_to = dest
         self._walk_duration = max(0.32, min(4.2, distance / speed))
         self._walk_clock.restart()
-        self._play("walk", fps=10, loop=True)
+        if run:
+            self._play("run", fps=16, loop=True)
+        else:
+            self._play("walk", fps=10, loop=True)
         self._move_timer.start()
-
-    def walk_to_icon(self, target: QPoint, on_arrive) -> None:
-        dest = QPoint(
-            target.x() - self.width() // 2,
-            target.y() - int(self.height() * 0.9),
-        )
-        self._walk_to_position(dest, on_arrive, speed=380.0)
 
     def _on_move_tick(self) -> None:
         t = min(1.0, self._walk_clock.elapsed() / 1000.0 / self._walk_duration)
@@ -287,7 +333,7 @@ class PetWindow(QWidget):
         if self.busy or self._dragging or self.state != "idle":
             self._schedule_wander()
             return
-        if self.bubble.isVisible() or (self._picker and self._picker.isVisible()):
+        if self.bubble.isVisible() or self._point_to is not None:
             self._schedule_wander()
             return
         area = self._screen_area()
@@ -332,35 +378,93 @@ class PetWindow(QWidget):
             return
 
         self._wander_timer.stop()
+        self._home = self.pos()
         self._queue = valid[1:]
         self._batch_total = len(valid)
         self.pending = valid[0]
         self._drop_point = drop_point
-        self._in_place = in_place or (
-            drop_point is not None and self.geometry().contains(drop_point)
+        self._in_place = in_place
+
+        # 知道文件在哪儿就先跑过去，站定了再问；不知道就原地问
+        target = None if in_place else self._locate(valid[0], drop_point)
+        self._food_hint = target
+        if target is not None:
+            self._travel_to(target, self._ask_beside)
+        else:
+            self._ask_beside()
+
+    def _locate(self, path: str, drop_point: QPoint | None) -> QPoint | None:
+        """先查桌面图标；查不到就用拖放落点（且落点不在自己身上时）。"""
+        point = desktop_icon_center(path)
+        if point is not None:
+            return point
+        if drop_point is not None and not self.geometry().contains(drop_point):
+            return drop_point
+        return None
+
+    def _travel_to(self, point: QPoint, on_arrive) -> None:
+        """跑到目标旁边站好，转身面向它。"""
+        area = self._screen_area()
+        if not area.contains(point):
+            self._point_to = None
+            on_arrive()
+            return
+
+        width, height = self.width(), self.height()
+        # 留出图标本身的宽度，别踩在图标上
+        gap = max(26, int(width * 0.22))
+        from_left = self.x() + width // 2 <= point.x()
+        if from_left:
+            dest = QPoint(point.x() - width - gap, point.y() - int(height * 0.66))
+            self.facing = 1
+        else:
+            dest = QPoint(point.x() + gap, point.y() - int(height * 0.66))
+            self.facing = -1
+
+        self._point_to = point
+        distance = math.hypot(dest.x() - self.x(), dest.y() - self.y())
+        run = distance > 200
+        self._walk_to_position(
+            dest, on_arrive, speed=560.0 if run else 300.0, run=run
         )
 
-        name = os.path.basename(valid[0].rstrip("\\/")) or valid[0]
+    def _ask_beside(self) -> None:
+        if not self.pending:
+            return
+        if self._point_to is not None:
+            self.spotlight.show_at(self._point_to)
+            self._pulse_timer.start()
+        self._set_frame("mouth")
+
+        name = os.path.basename(self.pending.rstrip("\\/")) or self.pending
         if len(name) > 26:
             name = name[:12] + "…" + name[-10:]
 
-        if len(valid) > 1:
-            title = self.i18n.t("bubble.eat_many", n=len(valid))
+        if self._batch_total > 1:
+            title = self.i18n.t("bubble.eat_many", n=self._batch_total)
             detail = self.i18n.t("bubble.detail_batch")
         else:
             title = self.i18n.t("bubble.eat_one", name=name)
-            if is_network_path(valid[0]):
+            if is_network_path(self.pending):
                 detail = self.i18n.t("bubble.detail_network")
-            elif os.path.isdir(valid[0]):
+            elif os.path.isdir(self.pending):
                 detail = self.i18n.t("bubble.detail_folder")
             else:
                 detail = self.i18n.t("bubble.detail_file")
 
-        if rejected:
-            detail += self.i18n.t("bubble.detail_skipped", n=len(rejected))
-
         self.bubble.attach(self.geometry())
         self.bubble.ask(title, detail, self._confirmed, self._cancelled)
+
+    def _on_pulse(self) -> None:
+        self._pulse = (self._pulse + 0.12) % 1.0
+        self.update()
+
+    def _clear_point(self) -> None:
+        self._pulse_timer.stop()
+        self._pulse = 0.0
+        self._point_to = None
+        self.spotlight.hide_spot()
+        self.update()
 
     def _error_text(self, code: str) -> str:
         if not code:
@@ -375,50 +479,31 @@ class PetWindow(QWidget):
         self._in_place = False
         self._queue = []
         self._batch_total = 0
+        self._clear_point()
         self._set_frame("idle")
-        self._schedule_wander()
+        self._go_home()
 
     def _confirmed(self) -> None:
         if not self.pending:
             return
-        if self._in_place:
-            self._drop_point = None
-            self._in_place = False
-            self._begin_eat()
+        self._drop_point = None
+        self._in_place = False
+        self._begin_eat()
+
+    def _go_home(self) -> None:
+        """吃完、或者被拒绝之后，跑回原来待的地方继续晃。"""
+        home = self._home
+        self._home = None
+        if home is None:
+            self._schedule_wander()
             return
-        if self._drop_point is not None:
-            point = self._drop_point
-            self._drop_point = None
-            self.walk_to_icon(point, self._begin_eat)
-        else:
-            self._ask_point()
-
-    def _ask_point(self) -> None:
-        name = os.path.basename(self.pending or "")
-        self._picker = PointPicker(
-            self.i18n.t("picker.title", name=name),
-            self.i18n.t("picker.hint"),
+        if math.hypot(home.x() - self.x(), home.y() - self.y()) < 30:
+            self._schedule_wander()
+            return
+        distance = math.hypot(home.x() - self.x(), home.y() - self.y())
+        self._walk_to_position(
+            home, self._schedule_wander, speed=540.0, run=distance > 200
         )
-        self._picker.chosen.connect(self._point_chosen)
-        self._picker.skipped.connect(self._pick_skipped)
-        self._picker.in_place.connect(self._begin_eat)
-        self._picker.start()
-
-    def _point_chosen(self, point: QPoint) -> None:
-        self._picker = None
-        self.walk_to_icon(point, self._begin_eat)
-
-    def _pick_skipped(self) -> None:
-        self._picker = None
-        self.pending = None
-        self._queue = []
-        self._batch_total = 0
-        self.bubble.info(
-            self.i18n.t("bubble.wait_here"),
-            2200,
-            self.i18n.t("bubble.drag_hint"),
-        )
-        self._schedule_wander()
 
     # ---------- 进食演出 ----------
 
@@ -430,8 +515,11 @@ class PetWindow(QWidget):
         self._meal_token += 1
         token = self._meal_token
         self._stop_walk()
+        self._clear_point()
         self.bubble.hide()
-        self.facing = 1
+        # 站在图标左边就朝右吃，站右边就朝左吃
+        if self._drop_point is None and self._food_hint is not None:
+            self.facing = 1 if self._food_hint.x() >= self.geometry().center().x() else -1
         self._set_frame("mouth")
         QTimer.singleShot(300, lambda: self._chew(token))
 
@@ -479,6 +567,7 @@ class PetWindow(QWidget):
             self._end_meal()
             self.bubble.attach(self.geometry())
             self.bubble.warn(self.i18n.t("bubble.fail"), self._error_text(error))
+            self._go_home()
             return
         if self._queue:
             self._finish_batch()
@@ -503,7 +592,15 @@ class PetWindow(QWidget):
                 continue
             self.pending = path
             self.busy = False
-            self._begin_eat()
+            target = self._locate(path, None)
+            self._food_hint = target
+            if target is not None and math.hypot(
+                target.x() - self.geometry().center().x(),
+                target.y() - self.geometry().center().y(),
+            ) > 120:
+                self._travel_to(target, self._begin_eat)
+            else:
+                self._begin_eat()
             return
         self._meal_token += 1
         self._laugh(self._meal_token)
@@ -532,6 +629,28 @@ class PetWindow(QWidget):
             self.bubble.info(self.i18n.t("bubble.done_many", n=count), 2800, hint)
         else:
             self.bubble.info(self.i18n.t("bubble.done_one"), 2600, hint)
+        self._burp()
+
+    def _burp(self) -> None:
+        """吃饱之后的小动作：仰头吞一口空气，抖一下，再跑回原位踱步。"""
+        self._set_frame("swallow")
+        QTimer.singleShot(260, self._set_frame_idle)
+        QTimer.singleShot(520, lambda: self._hop(2))
+        QTimer.singleShot(900, self._go_home)
+
+    def _set_frame_idle(self) -> None:
+        if not self.busy:
+            self._set_frame("idle")
+
+    def _hop(self, times: int) -> None:
+        """原地小跳一下，表示「嗝」。"""
+        if times <= 0 or self.state != "idle":
+            return
+        origin = self.pos()
+        step = max(3, int(4 * self.scale))
+        self.move(origin.x(), origin.y() - step)
+        QTimer.singleShot(90, lambda: self.move(origin.x(), origin.y()))
+        QTimer.singleShot(220, lambda: self._hop(times - 1))
 
     def _end_meal(self) -> None:
         self._manual_laugh = False
@@ -539,6 +658,8 @@ class PetWindow(QWidget):
         self.state = "idle"
         self._batch_total = 0
         self._queue = []
+        self._food_hint = None
+        self._clear_point()
         self._set_frame("idle")
         self._schedule_wander()
 
@@ -619,6 +740,7 @@ class PetWindow(QWidget):
         if self._foreground_fullscreen_on_my_screen() and self.isVisible():
             self._hidden_for_fullscreen = True
             self.bubble.hide()
+            self.spotlight.hide_spot()
             self.hide()
 
     def _restore_from_fullscreen(self) -> None:
@@ -626,6 +748,8 @@ class PetWindow(QWidget):
         if not self._user_hidden:
             self.show()
             self.raise_()
+            if self._point_to is not None and self.bubble.isVisible():
+                self.spotlight.show_at(self._point_to)
 
     def set_hide_fullscreen(self, enabled: bool) -> None:
         self.config.set("hide_fullscreen", enabled)
@@ -791,6 +915,7 @@ class PetWindow(QWidget):
     def toggle_visible(self) -> None:
         if self.isVisible():
             self.bubble.hide()
+            self.spotlight.hide_spot()
             self.hide()
             self._user_hidden = True
             self._hidden_for_fullscreen = False
@@ -812,11 +937,12 @@ class PetWindow(QWidget):
         self._meal_token += 1
         self._click_timer.stop()
         self._fullscreen_timer.stop()
+        self._pulse_timer.stop()
         worker = self._worker
         if worker is not None and worker.isRunning():
             worker.wait(2500)
         self._save_position()
         self.sound.stop()
+        self.spotlight.close()
         self.bubble.close()
-        self._picker = None
         self.close()

@@ -57,8 +57,10 @@ macOS 版「奶蛙文件删除器」的 Windows 重写，用 Python + PySide6 �
 - **设置界面**：开机启动、语言（中文 / English）、大小、置顶、全屏隐藏、声音
 - **托盘提示**：第一次启动会提示奶蛙躲在托盘里，双击图标就能叫回来
 - **三种喂法**：拖到奶蛙身上 / 点它选文件 / 资源管理器右键「喂给奶蛙」
+- **跑步动作**：距离超过 200 像素就用跑步帧（8 帧），近处还是踱步
 - **批量**：一次拖多个文件，排队一个一个吃
-- **完整演出**：走到文件旁 → 张嘴 → 咀嚼（循环音效）→ 吞咽 → 大笑
+- **会认路**：知道桌面图标在哪，收到文件就先跑过去，站在旁边用箭头指着、圈出目标再问「吃掉吗」
+- **完整演出**：跑过去 → 指着问 → 张嘴 → 咀嚼（循环音效）→ 吞咽 → 大笑 → 打个嗝抖两下 → 跑回原位继续散步
 - **真回收站**：走 `SHFileOperation` + `FOF_ALLOWUNDO`，等价于资源管理器按 Delete，不是不可恢复的粉碎
 - **安全边界**：磁盘根目录、Windows、Program Files、用户主目录及其桌面/下载等一级文件夹会被拒绝
 - **网络路径提醒**：`\\server\share` 通常进不了回收站，确认气泡里会写明
@@ -82,9 +84,9 @@ macOS 版「奶蛙文件删除器」的 Windows 重写，用 Python + PySide6 �
 
 | 包 | 冷启动 | 说明 |
 | --- | --- | --- |
-| [安装版](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest/download/Naiwa-Uninstaller-1.3-setup-win64.exe) | 约 0.3 秒 | 单个安装包，选目录、开始菜单快捷方式、可选桌面图标/开机启动，控制面板里能卸载 |
-| [便携版](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest/download/Naiwa-Uninstaller-1.3-portable-win64.exe) | 约 1.2 秒 | 单个 exe，下载直接双击跑，不用解压，不写注册表 |
-| [分享版](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest/download/Naiwa-Uninstaller-1.3-signed-share-win64.zip) | 约 1.2 秒 | 便携 exe + 自签名证书 + `信任奶蛙证书.bat`，给不方便跑安装包的人 |
+| [安装版](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest/download/Naiwa-Uninstaller-1.4-setup-win64.exe) | 约 0.3 秒 | 单个安装包，选目录、开始菜单快捷方式、可选桌面图标/开机启动，控制面板里能卸载 |
+| [便携版](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest/download/Naiwa-Uninstaller-1.4-portable-win64.exe) | 约 1.2 秒 | 单个 exe，下载直接双击跑，不用解压，不写注册表 |
+| [分享版](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest/download/Naiwa-Uninstaller-1.4-signed-share-win64.zip) | 约 1.2 秒 | 便携 exe + 自签名证书 + `信任奶蛙证书.bat`，给不方便跑安装包的人 |
 
 校验：`SHA256SUMS.txt` 和安装包一起挂在 Release 上，`certutil -hashfile <文件> SHA256` 对一下。
 
@@ -98,6 +100,23 @@ macOS 版「奶蛙文件删除器」的 Windows 重写，用 Python + PySide6 �
 
 自签名只适合小范围分享。要公开发布，建议购买 OV/EV 代码签名证书，
 否则 SmartScreen 会一直拦。
+
+### 浏览器提示「不信任」「已阻止」怎么办
+
+不是病毒，是没买代码签名证书的正常现象。两个原因叠在一起：
+
+1. 证书是我自己签的（`Naiwa File Deleter (Local)`），不在微软/浏览器的受信任列表里；
+2. 文件刚上传，没有被足够多人下载过，Edge/Chrome 的 SmartScreen 还没有「信誉」。
+
+点下去就能装，两条路：
+
+- **Edge**：下载条上点「…」→「保留」→ 弹窗里「显示更多」→「仍然保留」
+- **Chrome**：下载项右侧「×」旁边箭头 →「保留」；提示危险时进 `chrome://downloads` 选「保留危险文件」
+- 装完想彻底不弹：跑安装包时勾上「信任奶蛙的自签名证书」，或者用分享包里的 `信任奶蛙证书.bat`
+- 也可以先核对哈希再运行：`certutil -hashfile 文件名 SHA256`，跟 Release 里的 `SHA256SUMS.txt` 对一下
+
+想彻底消除拦截只有两条路：买 OV/EV 代码签名证书（每年几千块），或者等下载量和时间积累出信誉。
+在那之前，任何个人开发者发给你的小工具都会遇到这个提示。
 
 ### 从源码
 
