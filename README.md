@@ -63,7 +63,7 @@ macOS 版「奶蛙文件删除器」的 Windows 重写，用 Python + PySide6 �
 
 | 包 | 冷启动 | 说明 |
 | --- | --- | --- |
-| [便携版](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest/download/Naiwa-Uninstaller-1.3-portable-win64.zip) | 约 1.2 秒 | 单个 exe，解压双击就能跑，不写注册表 |
+| [便携版](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest/download/Naiwa-Uninstaller-1.3-portable-win64.exe) | 约 1.2 秒 | 单个 exe，下载直接双击跑，不用解压，不写注册表 |
 | [安装版](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest/download/Naiwa-Uninstaller-1.3-setup-win64.zip) | 约 0.3 秒 | `onedir` 文件夹，双击 `安装.bat` 装到用户目录并建快捷方式 |
 | [分享版](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest/download/Naiwa-Uninstaller-1.3-signed-share-win64.zip) | 约 1.2 秒 | 便携版 + 自签名证书和 `信任奶蛙证书.bat`，给朋友用少一次拦截 |
 
