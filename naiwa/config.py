@@ -9,7 +9,7 @@ APP_NAME = "NaiwaWin"
 APP_TITLE = "奶蛙文件删除器"
 
 # 上传 GitHub 后把这里改成你的仓库地址，右键菜单里就会多出「项目主页」
-PROJECT_URL = ""
+PROJECT_URL = "https://github.com/MayL9s/Naiwa.Uninstaller.Windows"
 VERSION = "1.3"
 
 

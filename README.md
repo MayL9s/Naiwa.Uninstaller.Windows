@@ -1,14 +1,17 @@
-# 奶蛙文件删除器 · Windows
+# 奶蛙文件删除器 / Naiwa Uninstaller · Windows
 
-把文件拖到它身上，它会走过来、张嘴、咀嚼、吞咽、大笑，然后把文件丢进回收站。
+把文件拖到它身上，它会走过来、张嘴、咀嚼、吞咽、大笑，然后把文件丢进回收站。不删东西的时候，它就是只趴在桌面上的桌宠。
+
+**Naiwa Uninstaller (Windows)** — drop a file on it and the frog walks over, chews, swallows,
+laughs, and the file lands in the Recycle Bin. When it is not eating, it just sits on your
+desktop like a pet.
 
 ![demo](docs/demo.gif)
 
 ![界面](docs/screenshot.png)
 
-**English** — A desktop pet for Windows that eats your files: drop a file on it and it walks
-over, chews, swallows, laughs, and the file lands in the Recycle Bin. Python + PySide6 with a
-Chinese/English UI, native fullscreen detection, real Recycle Bin deletes and optional autostart.
+A Windows rewrite of the macOS original, built in Python + PySide6 with a Chinese/English UI,
+native fullscreen detection, real Recycle Bin deletes and optional autostart.
 Code is MIT; the character art is non-commercial.
 
 > **代码 MIT，角色与音效为非商业授权，整个项目不可商用。**
