@@ -14,6 +14,10 @@ A Windows rewrite of the macOS original, built in Python + PySide6 with a Chines
 native fullscreen detection, real Recycle Bin deletes and optional autostart.
 Code is MIT; the character art is non-commercial.
 
+[![latest release](https://img.shields.io/github/v/release/MayL9s/Naiwa.Uninstaller.Windows?label=download)](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest)
+[![platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6)](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest)
+[![python](https://img.shields.io/badge/python-3.10%2B-3776AB)](https://www.python.org/)
+
 > **代码 MIT，角色与音效为非商业授权，整个项目不可商用。**
 > 素材版权归原作者所有，详见 [NOTICE-assets.md](NOTICE-assets.md)。
 
@@ -55,12 +59,15 @@ macOS 版「奶蛙文件删除器」的 Windows 重写，用 Python + PySide6 �
 
 ### 直接下载
 
-Release 里有两个包，功能完全一样，只差启动方式：
+到 [Releases](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest) 下最新的包。便携版和安装版功能完全一样，只差启动方式：
 
 | 包 | 冷启动 | 说明 |
 | --- | --- | --- |
-| 便携版 | 约 1.2 秒 | 单个 exe，解压双击就能跑，不写注册表 |
-| 安装版 | 约 0.3 秒 | `onedir` 文件夹，双击 `安装.bat` 装到用户目录并建快捷方式 |
+| [便携版](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest/download/Naiwa-Uninstaller-1.3-portable-win64.zip) | 约 1.2 秒 | 单个 exe，解压双击就能跑，不写注册表 |
+| [安装版](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest/download/Naiwa-Uninstaller-1.3-setup-win64.zip) | 约 0.3 秒 | `onedir` 文件夹，双击 `安装.bat` 装到用户目录并建快捷方式 |
+| [分享版](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest/download/Naiwa-Uninstaller-1.3-signed-share-win64.zip) | 约 1.2 秒 | 便携版 + 自签名证书和 `信任奶蛙证书.bat`，给朋友用少一次拦截 |
+
+校验：`SHA256SUMS.txt` 和压缩包一起挂在 Release 上，`certutil -hashfile <文件> SHA256` 对一下。
 
 单文件版每次启动都要把 43MB 解包到临时目录，安装版省掉了这一步，所以快了近 4 倍。
 不想要了运行 `卸载.bat`，会清掉程序、快捷方式和设置。
