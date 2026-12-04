@@ -1,0 +1,23 @@
+奶蛙文件删除器 · Mac 个人适配版
+
+奶蛙删文件的演出参考
+虾仁苗子《谁能拒绝上班召唤一只奶蛙删文件。》
+https://www.xiaohongshu.com/discovery/item/6b092af40000000026010639
+作者在原帖中写明，灵感来自 GitHub 上的 Monster Deleter，并在更新中说明已关闭 GitHub 仓库。本应用参考了视频中的走近文件、气泡确认与进食演出，使用 Swift 和 AppKit 独立实现。
+
+最初提供的 GitHub 线索为 heshufan0905-star/naiwa-file-deleter。制作时该地址返回 404。
+https://github.com/heshufan0905-star/naiwa-file-deleter
+
+黄色奶蛙形象、动作帧、图标和笑声
+22hewang/naiwa-ultimate 及其上游素材作者
+https://github.com/22hewang/naiwa-ultimate
+nathanskill/naiwa-mac 提供用于 Mac 的整理版本
+https://github.com/nathanskill/naiwa-mac
+采用版本 99fba8dffcb2453040f1e3b5bf104c3586e97b49。项目采用 PolyForm Noncommercial 1.0.0，角色及音效权利归相应作者。许可全文随应用保存于 LICENSE-yellow-art.txt。
+
+本适配版的张嘴、鼓腮和吞咽三张进食姿势，以以上黄色角色动作帧为参考，用图像生成工具制作。
+
+吞咽、咀嚼音效
+wang125394/naiwa-file-deleter
+https://github.com/wang125394/naiwa-file-deleter
+采用版本 fa98c7cab806bfa81a33893a40e3fcdaa8cd17e2。MIT 许可全文随应用保存于 LICENSE-file-deleter.txt。

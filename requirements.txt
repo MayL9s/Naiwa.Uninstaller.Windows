@@ -1,0 +1,7 @@
+# 运行
+PySide6-Essentials>=6.6
+
+# 打包与素材重采样（跑源码不需要）
+pyinstaller>=6.0
+Pillow>=10.0
+numpy>=1.26

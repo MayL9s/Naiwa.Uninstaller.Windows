@@ -1,0 +1,156 @@
+# 奶蛙文件删除器 · Windows
+
+把文件拖到它身上，它会走过来、张嘴、咀嚼、吞咽、大笑，然后把文件丢进回收站。
+
+![demo](docs/demo.gif)
+
+![界面](docs/screenshot.png)
+
+**English** — A desktop pet for Windows that eats your files: drop a file on it and it walks
+over, chews, swallows, laughs, and the file lands in the Recycle Bin. Python + PySide6 with a
+Chinese/English UI, native fullscreen detection, real Recycle Bin deletes and optional autostart.
+Code is MIT; the character art is non-commercial.
+
+> **代码 MIT，角色与音效为非商业授权，整个项目不可商用。**
+> 素材版权归原作者所有，详见 [NOTICE-assets.md](NOTICE-assets.md)。
+
+
+## 这是什么
+
+macOS 版「奶蛙文件删除器」的 Windows 重写，用 Python + PySide6 实现，不是把 Mac 程序套壳：
+透明置顶窗口、逐帧动画、音效播放、回收站删除、多屏定位都是重新写的。
+
+原版是 Swift + AppKit，只发 Apple 芯片的安装包。
+
+
+## 功能
+
+- **桌面互动**：双击捧腹大笑（右键可随时停止）、拖动、托盘双击回到右下角
+- **不打扰**：全屏游戏/视频时自动躲起来，退出后回原位；按奶蛙所在屏幕判断，普通最大化不触发
+- **窗口置顶**可以关掉，让它安静待在桌面层
+- **设置界面**：开机启动、语言（中文 / English）、大小、置顶、全屏隐藏、声音
+- **托盘提示**：第一次启动会提示奶蛙躲在托盘里，双击图标就能叫回来
+- **三种喂法**：拖到奶蛙身上 / 点它选文件 / 资源管理器右键「喂给奶蛙」
+- **批量**：一次拖多个文件，排队一个一个吃
+- **完整演出**：走到文件旁 → 张嘴 → 咀嚼（循环音效）→ 吞咽 → 大笑
+- **真回收站**：走 `SHFileOperation` + `FOF_ALLOWUNDO`，等价于资源管理器按 Delete，不是不可恢复的粉碎
+- **安全边界**：磁盘根目录、Windows、Program Files、用户主目录及其桌面/下载等一级文件夹会被拒绝
+- **网络路径提醒**：`\\server\share` 通常进不了回收站，确认气泡里会写明
+- **不卡界面**：删除在后台线程执行，删大文件夹时奶蛙照常动
+- **托盘 / 右键菜单**：大小（1.2 / 1.5 / 1.9 倍）、静音、开机自启、注册右键菜单
+- **多显示器 + 高 DPI**，单实例，支持命令行传路径（`奶蛙文件删除器.exe "D:\a.txt"`）
+- **崩溃日志**：`%APPDATA%\NaiwaWin\error.log`
+
+
+## 设置
+
+右键奶蛙 →「设置…」，或者点托盘图标右键菜单。语言切换后菜单立即生效，不用重启。
+
+![设置](docs/settings_zh.png)
+
+## 运行
+
+### 直接下载
+
+Release 里有两个包，功能完全一样，只差启动方式：
+
+| 包 | 冷启动 | 说明 |
+| --- | --- | --- |
+| 便携版 | 约 1.2 秒 | 单个 exe，解压双击就能跑，不写注册表 |
+| 安装版 | 约 0.3 秒 | `onedir` 文件夹，双击 `安装.bat` 装到用户目录并建快捷方式 |
+
+单文件版每次启动都要把 43MB 解包到临时目录，安装版省掉了这一步，所以快了近 4 倍。
+不想要了运行 `卸载.bat`，会清掉程序、快捷方式和设置。
+
+首次运行 Windows 可能提示「未知发布者」或「Windows 已保护你的电脑」：
+
+- 分享包里的 `信任奶蛙证书.bat` 双击一次（把自签名证书装进当前用户），之后不再提示
+- 或者点「更多信息 → 仍要运行」，一样能用
+
+自签名只适合小范围分享。要公开发布，建议购买 OV/EV 代码签名证书，
+否则 SmartScreen 会一直拦。
+
+### 从源码
+
+```bash
+pip install -r requirements.txt
+python run.py
+```
+
+### 打包
+
+```bash
+# 便携版（单文件）
+pyinstaller --noconfirm --onefile --windowed --name "奶蛙文件删除器" \
+  --icon assets/naiwa.ico --add-data "assets;assets" run.py
+
+# 安装版（onedir，启动快）
+pyinstaller --noconfirm --onedir --windowed --name "奶蛙文件删除器" \
+  --icon assets/naiwa.ico --add-data "assets;assets" run.py
+```
+
+Windows 命令行里续行符是 `^`，在 PowerShell 里用反引号。
+
+### 素材
+
+`assets/` 是 3 倍重采样后的帧（330×474），`assets_src/` 是 110×158 的原帧。
+需要重新生成时：
+
+```bash
+python tools/prepare_assets.py
+```
+
+重采样做了 alpha 预乘再 Lanczos 放大 3 倍，避免透明像素把黑边混进轮廓；
+放大后对 alpha 做轻微高斯模糊抹掉阶梯感，只对 RGB 轻锐化补细节，运行时再缩到目标尺寸。
+
+
+## 目录结构
+
+```
+run.py                 入口
+naiwa/
+  main.py              应用启动、托盘、菜单、单实例、崩溃日志
+  pet.py               窗口、动画状态机、喂食流程、行走
+  bubble.py            对话气泡（独立置顶窗口）
+  picker.py            全屏点选层「指一下位置」
+  assets.py            帧加载与缩放缓存
+  trash.py             回收站删除与安全拦截
+  sound.py             winsound 播放
+  config.py            配置、开机自启、右键菜单注册
+  settings.py          设置窗口
+  i18n.py              中英文文案
+assets/                角色帧、音效、图标、许可证
+assets_src/            原始低分辨率帧
+tools/prepare_assets.py  素材重采样
+tools/sign-local.ps1     本地自签名（可选）
+docs/                  README 用的图
+```
+
+
+## 已知限制
+
+- 只支持 Windows 10 / 11
+- 删除后只能从回收站还原，没有内置撤销
+- 没有自动更新
+- 自签名证书不被 SmartScreen 信任，公开分发仍需购买证书
+
+
+## 许可
+
+| 范围 | 许可 |
+| --- | --- |
+| 代码（`*.py`、脚本、文档） | MIT，见 [LICENSE](LICENSE) |
+| `assets/`、`assets_src/` 里的角色、动作帧、音效 | PolyForm Noncommercial 1.0.0，**仅限非商业** |
+
+整个项目**不能用于商业用途**。素材权利不属于本仓库，如果你要商用，需要自己联系原作者授权。
+
+
+## 致谢
+
+- 演出参考：虾仁苗子《谁能拒绝上班召唤一只奶蛙删文件。》
+- 角色素材：[22hewang/naiwa-ultimate](https://github.com/22hewang/naiwa-ultimate) 及上游作者
+- macOS 整理版：[nathanskill/naiwa-mac](https://github.com/nathanskill/naiwa-mac)
+- 音效：[wang125394/naiwa-file-deleter](https://github.com/wang125394/naiwa-file-deleter)（MIT）
+- 交互灵感：[yugh6/Naiwa](https://github.com/yugh6/Naiwa)（仅参考交互设计，未使用其代码与素材）
+
+如果权利人希望停止使用这些素材，请开 issue，会立刻处理。
