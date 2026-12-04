@@ -4,7 +4,7 @@
 
 #define MyAppName "奶蛙文件删除器"
 #define MyAppNameEn "Naiwa Uninstaller"
-#define MyAppVersion "1.4"
+#define MyAppVersion "1.5"
 #define MyAppExeName "奶蛙文件删除器.exe"
 #define MyRepo "https://github.com/MayL9s/Naiwa.Uninstaller.Windows"
 
@@ -18,7 +18,7 @@ AppPublisher=Naiwa
 AppPublisherURL={#MyRepo}
 AppSupportURL={#MyRepo}/issues
 AppUpdatesURL={#MyRepo}/releases
-VersionInfoVersion=1.4.0.0
+VersionInfoVersion=1.5.0.0
 VersionInfoDescription={#MyAppName} {#MyAppVersion} Setup
 VersionInfoProductName={#MyAppName}
 DefaultDirName={autopf}\NaiwaFileDeleter
@@ -26,7 +26,7 @@ DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=dist\installer
-OutputBaseFilename=Naiwa-Uninstaller-1.4-setup-win64
+OutputBaseFilename=Naiwa-Uninstaller-1.5-setup-win64
 SetupIconFile=assets\naiwa.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName} {#MyAppVersion}

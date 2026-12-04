@@ -27,16 +27,23 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QApplication, QFileDialog, QMenu, QWidget
 
-from .assets import BASE_H, BASE_W, Assets
+from .assets import BASE_H, BASE_W, CANVAS_W, Assets
 from .bubble import Bubble
 from .config import Config
 from .desktop import desktop_icon_center
 from .i18n import I18n
+from .mousewatch import ClickTracker
 from .sound import Sound
 from .spotlight import Spotlight
 from .trash import delete_to_recycle_bin, guard_reason, is_network_path
 
 IDLE_BEFORE_WANDER = (18000, 42000)
+CHEER_IDLE = (20 * 60, 40 * 60)      # 这么久没人喂，自己比个耶
+ROCKET_SPEED = 520.0                 # 失控火箭的名义速度，别再快了
+SPIN_MOVE_SPEED = 330.0              # 边转边飘的速度，慢慢来
+# 四视图顺序：0 正面、1 朝左、2 背面、3 朝右
+TURN_THROUGH_BACK = {1: (1, 2, 3), -1: (3, 2, 1)}
+SPIN_MS = (1700, 2800)
 FULLSCREEN_POLL_MS = 1500
 
 
@@ -128,10 +135,13 @@ class PetWindow(QWidget):
         self._hidden_for_fullscreen = False
         self._manual_laugh = False
 
+        self.clicks = ClickTracker()
+        self.clicks.start()
+
         self._click_timer = QTimer(self)
         self._click_timer.setSingleShot(True)
         self._click_timer.setInterval(QApplication.doubleClickInterval())
-        self._click_timer.timeout.connect(self.choose_file)
+        self._click_timer.timeout.connect(self._on_single_click)
 
         self._fullscreen_timer = QTimer(self)
         self._fullscreen_timer.setInterval(FULLSCREEN_POLL_MS)
@@ -161,10 +171,57 @@ class PetWindow(QWidget):
         self._wander_timer.setSingleShot(True)
         self._wander_timer.timeout.connect(self._maybe_wander)
 
-        self.setFixedSize(round(BASE_W * self.scale), round(BASE_H * self.scale))
+        self._cheer_timer = QTimer(self)
+        self._cheer_timer.setSingleShot(True)
+        self._cheer_timer.timeout.connect(self._maybe_cheer)
+
+        self._action_timer = QTimer(self)
+        self._action_timer.setSingleShot(True)
+        self._action_timer.timeout.connect(self._end_idle_action)
+
+        self._rocket_timer = QTimer(self)
+        self._rocket_timer.setInterval(16)
+        self._rocket_timer.timeout.connect(self._on_rocket_tick)
+        self._rocket_path: list[QPoint] = []
+        self._rocket_seg = 0
+        self._rocket_from = QPoint()
+        self._rocket_to = QPoint()
+        self._rocket_duration = 1.0
+        self._rocket_clock = QElapsedTimer()
+        self._rocket_phase = 0.0
+        self._fly_anim = "run"
+        self._fly_speed = ROCKET_SPEED
+        self._fly_fps = 18
+        self._tilt = 0.0
+        self._tilt_target = 0.0
+        self._pad = 1.0
+
+        self._turn_timer = QTimer(self)
+        self._turn_timer.setInterval(80)
+        self._turn_timer.timeout.connect(self._on_turn_tick)
+        self._turn_seq: tuple[int, ...] = ()
+        self._turn_index = 0
+        self._turn_target = 1
+        self._turn_resume = None
+
+        self._reset_cheer()
+
+        self.setFixedSize(round(CANVAS_W * self.scale), round(BASE_H * self.scale))
         self._set_frame("idle")
 
     # ---------- 基础 ----------
+
+    def _set_pad(self, pad: float) -> None:
+        """飞行时把窗口撑大，旋转后的手脚才不会被窗口切掉；中心保持不动。"""
+        if abs(pad - self._pad) < 0.01:
+            return
+        center = self.geometry().center()
+        self._pad = pad
+        width = round(CANVAS_W * self.scale * pad)
+        height = round(BASE_H * self.scale * pad)
+        self.setFixedSize(width, height)
+        self.move(center.x() - width // 2, center.y() - height // 2)
+        self.update()
 
     def _set_frame(self, kind: str, index: int = 0) -> None:
         self._anim_timer.stop()
@@ -194,8 +251,16 @@ class PetWindow(QWidget):
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+        if abs(self._tilt) >= 1.0:
+            pixmap = self.assets.rotated(
+                self._kind, self._index, self.scale, self.facing, self._tilt
+            )
+        else:
+            pixmap = self.assets.frame(self._kind, self._index, self.scale, self.facing)
         painter.drawPixmap(
-            0, 0, self.assets.frame(self._kind, self._index, self.scale, self.facing)
+            (self.width() - pixmap.width()) // 2,
+            (self.height() - pixmap.height()) // 2,
+            pixmap,
         )
         if self._point_to is not None and self.state != "eat":
             self._paint_pointer(painter)
@@ -250,11 +315,21 @@ class PetWindow(QWidget):
         screen = QGuiApplication.screenAt(self.geometry().center()) or QGuiApplication.primaryScreen()
         return screen.availableGeometry()
 
-    def _clamp(self, pos: QPoint) -> QPoint:
-        area = self._screen_area()
-        x = max(area.left(), min(area.right() - self.width() + 1, pos.x()))
-        y = max(area.top(), min(area.bottom() - self.height() + 1, pos.y()))
+    def _area_for(self, pos: QPoint) -> QRect:
+        """坐标落在哪个屏幕上，就用哪块屏的可用区域；跨屏拖文件时靠这个。"""
+        screen = QGuiApplication.screenAt(pos)
+        if screen is None:
+            return self._screen_area()
+        return screen.availableGeometry()
+
+    @staticmethod
+    def _clamp_to(pos: QPoint, area: QRect, size) -> QPoint:
+        x = max(area.left(), min(area.right() - size.width() + 1, pos.x()))
+        y = max(area.top(), min(area.bottom() - size.height() + 1, pos.y()))
         return QPoint(x, y)
+
+    def _clamp(self, pos: QPoint) -> QPoint:
+        return self._clamp_to(pos, self._area_for(pos), self.size())
 
     def restore_position(self) -> None:
         x = self.config.get("x")
@@ -336,13 +411,187 @@ class PetWindow(QWidget):
         if self.bubble.isVisible() or self._point_to is not None:
             self._schedule_wander()
             return
-        area = self._screen_area()
+        roll = random.random()
+        if roll < 0.50:
+            self._wander_walk()
+        elif roll < 0.65:
+            self._spin()
+        elif roll < 0.85:
+            self._spin_move()
+        else:
+            self._rocket()
+
+    def _wander_walk(self) -> None:
         dx = random.choice((-1, 1)) * random.randint(80, 240)
         target = self._clamp(QPoint(self.x() + dx, self.y() + random.randint(-26, 26)))
         if abs(target.x() - self.x()) < 40:
             self._schedule_wander()
             return
         self._walk_to_position(target, self._schedule_wander, speed=170.0)
+
+    # ---------- 待机小动作：转圈 / 乱飞 / 比耶 ----------
+
+    def _end_idle_action(self) -> None:
+        self._action_timer.stop()
+        self._rocket_timer.stop()
+        self._turn_timer.stop()
+        self._turn_resume = None
+        self._tilt = 0.0
+        self._tilt_target = 0.0
+        self._set_pad(1.0)
+        if self.state not in ("spin", "rocket", "cheer"):
+            return
+        self.busy = False
+        self.state = "idle"
+        self._set_frame("idle")
+        self._schedule_wander()
+
+    def _spin(self) -> None:
+        """原地转圈：四张视图轮着放，像在原地转身。"""
+        self._action_timer.stop()
+        self.busy = True
+        self.state = "spin"
+        self.bubble.hide()
+        self.facing = 1
+        self._play("spin", fps=11, loop=True)
+        self._action_timer.start(random.randint(*SPIN_MS))
+
+    def _rocket(self) -> None:
+        """像失控火箭那样窜来窜去：几段随机折线，带一点上下飘。"""
+        self._fly(anim="run", speed=ROCKET_SPEED, fps=18, segments=(3, 4), state="rocket")
+
+    def _spin_move(self) -> None:
+        """边转边飘：一边轮播四视图一边飘过屏幕，速度慢一档。"""
+        self._fly(anim="spin", speed=SPIN_MOVE_SPEED, fps=12, segments=(2, 3), state="spin")
+
+    def _fly(self, anim: str, speed: float, fps: int, segments: tuple[int, int], state: str) -> None:
+        area = self._screen_area()
+        self._action_timer.stop()
+        self.busy = True
+        self.state = state
+        self.bubble.hide()
+        self._set_pad(1.45)
+        self._fly_anim = anim
+        self._fly_speed = speed
+        self._fly_fps = fps
+        self._rocket_path = [
+            QPoint(
+                random.randint(area.left(), max(area.left(), area.right() - self.width())),
+                random.randint(area.top(), max(area.top(), area.bottom() - self.height())),
+            )
+            for _ in range(random.randint(*segments))
+        ]
+        self._rocket_seg = 0
+        self._rocket_phase = random.uniform(0.0, math.tau)
+        self._rocket_next()
+
+    def _rocket_next(self) -> None:
+        """下一段：朝向靠机身角度平滑转过去，不再瞬间镜像翻面。"""
+        if self._rocket_seg >= len(self._rocket_path):
+            self._end_idle_action()
+            return
+        self._rocket_go()
+
+    def _rocket_go(self) -> None:
+        if self._rocket_seg >= len(self._rocket_path):
+            self._end_idle_action()
+            return
+        self._rocket_from = self.pos()
+        self._rocket_to = self._clamp(self._rocket_path[self._rocket_seg])
+        distance = math.hypot(
+            self._rocket_to.x() - self._rocket_from.x(),
+            self._rocket_to.y() - self._rocket_from.y(),
+        )
+        speed = self._fly_speed + random.uniform(-50.0, 50.0)
+        self._rocket_duration = max(0.24, distance / speed)
+        dx = self._rocket_to.x() - self._rocket_from.x()
+        dy = self._rocket_to.y() - self._rocket_from.y()
+        facing, tilt = self._heading_for(dx, dy)
+        self.facing = facing
+        if self._fly_anim == "spin":
+            tilt *= 0.6
+        self._tilt_target = self._shortest_tilt(tilt)
+        self._play(self._fly_anim, fps=self._fly_fps, loop=True)
+        self._rocket_clock.restart()
+        self._rocket_timer.start()
+
+    def _on_rocket_tick(self) -> None:
+        t = min(1.0, self._rocket_clock.elapsed() / 1000.0 / self._rocket_duration)
+        eased = t * t * (3 - 2 * t)
+        x = self._rocket_from.x() + (self._rocket_to.x() - self._rocket_from.x()) * eased
+        y = self._rocket_from.y() + (self._rocket_to.y() - self._rocket_from.y()) * eased
+        wobble = math.sin(self._rocket_phase + t * 9.0) * (5.0 + 4.0 * math.sin(t * 3.0))
+        self.move(round(x), round(y - wobble))
+        self._tilt += (self._tilt_target - self._tilt) * 0.22
+        if t >= 1.0:
+            self.move(self._rocket_to)
+            self._rocket_seg += 1
+            self._rocket_next()
+
+    def _heading_for(self, dx: float, dy: float) -> tuple[int, float]:
+        """按运动方向算出「朝哪边 + 倾斜多少度」。
+
+        倾斜用「相对水平方向的偏角」：往右飞就是朝右 + 0°，往下右飞是朝右 + 45°，
+        往上就是朝右 - 60°（仰着飞）。往左飞改成镜像，不去硬转 180°，
+        否则整只蛙会翻肚皮。倾斜封顶 ±60°，看起来是俯冲/爬升，不是翻滚。
+        """
+        if abs(dx) < 1 and abs(dy) < 1:
+            return self.facing, 0.0
+        angle = math.degrees(math.atan2(dy, dx))
+        if angle > 90.0:
+            return -1, max(-60.0, min(60.0, angle - 180.0))
+        if angle < -90.0:
+            return -1, max(-60.0, min(60.0, angle + 180.0))
+        return 1, max(-60.0, min(60.0, angle))
+
+    def _shortest_tilt(self, target: float) -> float:
+        """让角度走最近的一边，别为了转 10° 绕一整圈。"""
+        while target - self._tilt > 180.0:
+            target -= 360.0
+        while target - self._tilt < -180.0:
+            target += 360.0
+        return target
+
+    def _play_turn(self, target_facing: int, resume) -> None:
+        """掉头时先过一遍侧面→背面→侧面，不要瞬间镜像翻过去。"""
+        self._turn_target = target_facing
+        self._turn_resume = resume
+        self._turn_seq = TURN_THROUGH_BACK.get(target_facing, (1, 2, 3))
+        self._turn_index = 0
+        self.facing = 1
+        self._tilt = 0.0
+        self._tilt_target = 0.0
+        self._set_frame("spin", self._turn_seq[0])
+        self._turn_timer.start()
+
+    def _on_turn_tick(self) -> None:
+        self._turn_index += 1
+        if self._turn_index >= len(self._turn_seq):
+            self._turn_timer.stop()
+            self.facing = self._turn_target
+            resume = self._turn_resume
+            self._turn_resume = None
+            if resume is not None:
+                resume()
+            return
+        self._set_frame("spin", self._turn_seq[self._turn_index])
+
+    def _reset_cheer(self) -> None:
+        self._cheer_timer.start(random.randint(*CHEER_IDLE) * 1000)
+
+    def _maybe_cheer(self) -> None:
+        """20~40 分钟没人喂，就自己比个耶。"""
+        self._reset_cheer()
+        if self.busy or self.state != "idle" or self.bubble.isVisible():
+            return
+        self._action_timer.stop()
+        self.busy = True
+        self.state = "cheer"
+        self._set_frame("cheer")
+        self.bubble.attach(self.geometry())
+        self.bubble.pop(self.i18n.t("bubble.cheer"), 1500)
+        self._hop(1)
+        self._action_timer.start(2500)
 
     # ---------- 喂食流程 ----------
 
@@ -351,6 +600,7 @@ class PetWindow(QWidget):
         paths: list[str],
         drop_point: QPoint | None = None,
         in_place: bool = False,
+        origin: QPoint | None = None,
     ) -> None:
         if self.busy:
             self.bubble.info(self.i18n.t("bubble.busy"), 1800)
@@ -386,15 +636,19 @@ class PetWindow(QWidget):
         self._in_place = in_place
 
         # 知道文件在哪儿就先跑过去，站定了再问；不知道就原地问
-        target = None if in_place else self._locate(valid[0], drop_point)
+        target = None if in_place else self._locate(valid[0], drop_point, origin)
         self._food_hint = target
         if target is not None:
             self._travel_to(target, self._ask_beside)
         else:
             self._ask_beside()
 
-    def _locate(self, path: str, drop_point: QPoint | None) -> QPoint | None:
-        """先查桌面图标；查不到就用拖放落点（且落点不在自己身上时）。"""
+    def _locate(
+        self, path: str, drop_point: QPoint | None, origin: QPoint | None = None
+    ) -> QPoint | None:
+        """拖拽起点 → 桌面图标 → 拖放落点，依次尝试。"""
+        if origin is not None and not self.geometry().contains(origin):
+            return origin
         point = desktop_icon_center(path)
         if point is not None:
             return point
@@ -404,22 +658,36 @@ class PetWindow(QWidget):
 
     def _travel_to(self, point: QPoint, on_arrive) -> None:
         """跑到目标旁边站好，转身面向它。"""
-        area = self._screen_area()
-        if not area.contains(point):
+        screen = QGuiApplication.screenAt(point)
+        if screen is None:
+            # 目标掉在虚拟桌面的空隙里，没法站，就地处理
             self._point_to = None
             on_arrive()
             return
+        area = screen.availableGeometry()
 
         width, height = self.width(), self.height()
         # 留出图标本身的宽度，别踩在图标上
-        gap = max(26, int(width * 0.22))
+        gap = max(26, int(BASE_W * self.scale * 0.22))
         from_left = self.x() + width // 2 <= point.x()
-        if from_left:
-            dest = QPoint(point.x() - width - gap, point.y() - int(height * 0.66))
-            self.facing = 1
-        else:
-            dest = QPoint(point.x() + gap, point.y() - int(height * 0.66))
-            self.facing = -1
+        x = point.x() - width - gap if from_left else point.x() + gap
+        self.facing = 1 if from_left else -1
+
+        # 图标可能在屏幕角落，挨个试「正上方 / 稍上 / 稍下 / 贴着上沿」，
+        # 挑第一个不会被顶出屏幕、也不会压住图标的位置
+        dest = None
+        for offset in (-0.66, -0.30, 0.12, -1.0):
+            candidate = QPoint(x, point.y() + int(height * offset))
+            if self._clamp_to(candidate, area, self.size()) != candidate:
+                continue
+            if QRect(candidate, self.size()).adjusted(-12, -12, 12, 12).contains(point):
+                continue
+            dest = candidate
+            break
+        if dest is None:
+            dest = self._clamp_to(
+                QPoint(x, point.y() - int(height * 0.66)), area, self.size()
+            )
 
         self._point_to = point
         distance = math.hypot(dest.x() - self.x(), dest.y() - self.y())
@@ -434,7 +702,11 @@ class PetWindow(QWidget):
         if self._point_to is not None:
             self.spotlight.show_at(self._point_to)
             self._pulse_timer.start()
-        self._set_frame("mouth")
+            # 站到文件旁边抬手「指」着它
+            self._set_frame("point")
+        else:
+            # 不知道文件在哪，就在原地张嘴问
+            self._set_frame("mouth")
 
         name = os.path.basename(self.pending.rstrip("\\/")) or self.pending
         if len(name) > 26:
@@ -461,6 +733,10 @@ class PetWindow(QWidget):
 
     def _clear_point(self) -> None:
         self._pulse_timer.stop()
+        self._cheer_timer.stop()
+        self._action_timer.stop()
+        self._rocket_timer.stop()
+        self._turn_timer.stop()
         self._pulse = 0.0
         self._point_to = None
         self.spotlight.hide_spot()
@@ -514,6 +790,7 @@ class PetWindow(QWidget):
         self.state = "eat"
         self._meal_token += 1
         token = self._meal_token
+        self._reset_cheer()
         self._stop_walk()
         self._clear_point()
         self.bubble.hide()
@@ -592,7 +869,7 @@ class PetWindow(QWidget):
                 continue
             self.pending = path
             self.busy = False
-            target = self._locate(path, None)
+            target = self._locate(path, None, None)
             self._food_hint = target
             if target is not None and math.hypot(
                 target.x() - self.geometry().center().x(),
@@ -644,7 +921,7 @@ class PetWindow(QWidget):
 
     def _hop(self, times: int) -> None:
         """原地小跳一下，表示「嗝」。"""
-        if times <= 0 or self.state != "idle":
+        if times <= 0 or self.state not in ("idle", "cheer"):
             return
         origin = self.pos()
         step = max(3, int(4 * self.scale))
@@ -835,6 +1112,13 @@ class PetWindow(QWidget):
         if event.button() != Qt.MouseButton.LeftButton:
             return
         self._click_timer.stop()
+        self.choose_file()
+
+    def _on_single_click(self) -> None:
+        """单击捧腹大笑，正在笑就停下来；双击才是选文件。"""
+        if self.state == "laugh":
+            self.stop_laugh()
+            return
         self.laugh_now()
 
     def contextMenuEvent(self, event) -> None:
@@ -863,7 +1147,9 @@ class PetWindow(QWidget):
             if url.isLocalFile()
         ]
         point = event.position().toPoint()
-        self.offer(paths, drop_point=self.mapToGlobal(point))
+        origin = self.clicks.recent_origin()
+        self.offer(paths, drop_point=self.mapToGlobal(point), origin=origin)
+        self.clicks.clear()
         event.acceptProposedAction()
 
     def choose_file(self, folder: bool = False) -> None:
@@ -894,7 +1180,7 @@ class PetWindow(QWidget):
             return
         bottom_center = QPoint(self.x() + self.width() // 2, self.y() + self.height())
         self.scale = scale
-        self.setFixedSize(round(BASE_W * scale), round(BASE_H * scale))
+        self.setFixedSize(round(CANVAS_W * scale), round(BASE_H * scale))
         self.move(
             self._clamp(
                 QPoint(
@@ -938,11 +1224,16 @@ class PetWindow(QWidget):
         self._click_timer.stop()
         self._fullscreen_timer.stop()
         self._pulse_timer.stop()
+        self._cheer_timer.stop()
+        self._action_timer.stop()
+        self._rocket_timer.stop()
+        self._turn_timer.stop()
         worker = self._worker
         if worker is not None and worker.isRunning():
             worker.wait(2500)
         self._save_position()
         self.sound.stop()
+        self.clicks.stop()
         self.spotlight.close()
         self.bubble.close()
         self.close()

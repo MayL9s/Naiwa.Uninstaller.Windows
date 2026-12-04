@@ -41,6 +41,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "bubble.try_another": "换一个文件试试吧",
         "bubble.wait_here": "那奶蛙先在这儿等着",
         "bubble.drag_hint": "把文件拖到它身上也可以",
+        "bubble.cheer": "耶～",
         "bubble.done_one": "已经进回收站啦",
         "bubble.done_many": "{n} 个都进回收站啦",
         "bubble.done_hint": "反悔的话去回收站捡回来",

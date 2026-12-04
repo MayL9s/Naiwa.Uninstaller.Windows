@@ -20,9 +20,13 @@
 | macOS 整理版（帧序列参考） | [nathanskill/naiwa-mac](https://github.com/nathanskill/naiwa-mac)，版本 `99fba8d` | 随上游 |
 | 咀嚼、吞咽音效 | [wang125394/naiwa-file-deleter](https://github.com/wang125394/naiwa-file-deleter)，版本 `fa98c7c` | MIT |
 | 演出参考 | 虾仁苗子《谁能拒绝上班召唤一只奶蛙删文件。》 | — |
+| 「指路」「蹲着比耶」姿势帧、四视图转身帧 | 使用者提供的同角色渲染图，按下面的流程抠图并对齐 | 随本项目，非商业 |
 
 `assets/LICENSE-yellow-art.txt` 和 `assets/LICENSE-file-deleter.txt` 是随素材
 分发的原始许可证全文，请一并保留。
+
+新增的姿势帧（`point.png`、`cheer.png`、`Spin/`）由 `tools/cutout_pose.py`、
+`tools/cutout_sheet.py` 从渲染图抠出并对齐到 126×158 画布，脚本在仓库里可复现。
 
 ## 这意味着什么
 

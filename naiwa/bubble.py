@@ -29,6 +29,12 @@ QLabel#detail {
     font-family: "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
     font-size: 11px;
 }
+QLabel#pop {
+    color: #1b1b1f;
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+}
 QPushButton {
     font-family: "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
     font-size: 12px;
@@ -72,6 +78,7 @@ class Bubble(QWidget):
         self._tail_bottom = True
         self._tail_x = BUBBLE_W // 2
         self._anchor: QRect | None = None
+        self._compact = False
         self._apply_margins()
 
         self._timer = QTimer(self)
@@ -116,7 +123,35 @@ class Bubble(QWidget):
 
     # ---------- 对外接口 ----------
 
+    def _normal_width(self) -> None:
+        if self._compact:
+            self._compact = False
+            self.setFixedWidth(BUBBLE_W)
+            self._apply_margins()
+
+    def pop(self, text: str, ms: int = 1400) -> None:
+        """只说一两个字的短气泡：宽度跟着字走，不再占一整个卡片。"""
+        self._token += 1
+        token = self._token
+        self._timer.stop()
+        self._clear()
+        self._compact = True
+        label = QLabel(text, self)
+        label.setObjectName("pop")
+        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._lay.addWidget(label)
+        self._lay.setContentsMargins(14, 8, 14, 8 + TAIL_H)
+        width = max(66, label.fontMetrics().horizontalAdvance(text) + 34)
+        self.setFixedWidth(width)
+        self._finish()
+        self._place()
+        self.show()
+        self.raise_()
+        if ms > 0:
+            self._timer.start(ms)
+
     def ask(self, title: str, detail: str, on_ok, on_cancel, ok_text="吃掉", cancel_text="算了") -> None:
+        self._normal_width()
         self._token += 1
         self._timer.stop()
         self._clear()
@@ -146,6 +181,7 @@ class Bubble(QWidget):
         self.raise_()
 
     def info(self, text: str, ms: int = 2600, detail: str = "") -> None:
+        self._normal_width()
         self._token += 1
         token = self._token
         self._timer.stop()
@@ -161,6 +197,7 @@ class Bubble(QWidget):
             self._timer.start(ms)
 
     def warn(self, text: str, detail: str = "", ms: int = 4600) -> None:
+        self._normal_width()
         self._token += 1
         self._timer.stop()
         self._clear()

@@ -51,15 +51,19 @@ macOS 版「奶蛙文件删除器」的 Windows 重写，用 Python + PySide6 �
 
 ## 功能
 
-- **桌面互动**：双击捧腹大笑（右键可随时停止）、拖动、托盘双击回到右下角
+- **桌面互动**：单击捧腹大笑（正在笑再点一下停）、双击选文件、拖动、托盘双击回到右下角
 - **不打扰**：全屏游戏/视频时自动躲起来，退出后回原位；按奶蛙所在屏幕判断，普通最大化不触发
 - **窗口置顶**可以关掉，让它安静待在桌面层
 - **设置界面**：开机启动、语言（中文 / English）、大小、置顶、全屏隐藏、声音
 - **托盘提示**：第一次启动会提示奶蛙躲在托盘里，双击图标就能叫回来
 - **三种喂法**：拖到奶蛙身上 / 点它选文件 / 资源管理器右键「喂给奶蛙」
 - **跑步动作**：距离超过 200 像素就用跑步帧（8 帧），近处还是踱步
+- **待机小动作**：平时左右散步，偶尔原地转圈（四视图轮播），或者像失控火箭那样窜来窜去（限速，不糊你一脸）
+- **彩蛋**：20～40 分钟没人喂，它会蹲下来双手比耶吐舌头
+- **待机小动作**：平时左右散步，偶尔原地转圈（四视图轮播），或者像失控火箭那样窜来窜去（限速，不糊你一脸）
+- **彩蛋**：20～40 分钟没人喂，它会蹲下来双手比耶吐舌头
 - **批量**：一次拖多个文件，排队一个一个吃
-- **会认路**：知道桌面图标在哪，收到文件就先跑过去，站在旁边用箭头指着、圈出目标再问「吃掉吗」
+- **会认路**：桌面图标直接查坐标，资源管理器里拖出来的用拖拽起点，双屏也会跑到另一块屏去；站到旁边用箭头指着、圈出目标再问「吃掉吗」
 - **完整演出**：跑过去 → 指着问 → 张嘴 → 咀嚼（循环音效）→ 吞咽 → 大笑 → 打个嗝抖两下 → 跑回原位继续散步
 - **真回收站**：走 `SHFileOperation` + `FOF_ALLOWUNDO`，等价于资源管理器按 Delete，不是不可恢复的粉碎
 - **安全边界**：磁盘根目录、Windows、Program Files、用户主目录及其桌面/下载等一级文件夹会被拒绝
@@ -84,9 +88,9 @@ macOS 版「奶蛙文件删除器」的 Windows 重写，用 Python + PySide6 �
 
 | 包 | 冷启动 | 说明 |
 | --- | --- | --- |
-| [安装版](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest/download/Naiwa-Uninstaller-1.4-setup-win64.exe) | 约 0.3 秒 | 单个安装包，选目录、开始菜单快捷方式、可选桌面图标/开机启动，控制面板里能卸载 |
-| [便携版](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest/download/Naiwa-Uninstaller-1.4-portable-win64.exe) | 约 1.2 秒 | 单个 exe，下载直接双击跑，不用解压，不写注册表 |
-| [分享版](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest/download/Naiwa-Uninstaller-1.4-signed-share-win64.zip) | 约 1.2 秒 | 便携 exe + 自签名证书 + `信任奶蛙证书.bat`，给不方便跑安装包的人 |
+| [安装版](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest/download/Naiwa-Uninstaller-1.5-setup-win64.exe) | 约 0.3 秒 | 单个安装包，选目录、开始菜单快捷方式、可选桌面图标/开机启动，控制面板里能卸载 |
+| [便携版](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest/download/Naiwa-Uninstaller-1.5-portable-win64.exe) | 约 1.2 秒 | 单个 exe，下载直接双击跑，不用解压，不写注册表 |
+| [分享版](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest/download/Naiwa-Uninstaller-1.5-signed-share-win64.zip) | 约 1.2 秒 | 便携 exe + 自签名证书 + `信任奶蛙证书.bat`，给不方便跑安装包的人 |
 
 校验：`SHA256SUMS.txt` 和安装包一起挂在 Release 上，`certutil -hashfile <文件> SHA256` 对一下。
 

@@ -17,8 +17,8 @@ SRC = ROOT / "assets_src"
 OUT = ROOT / "assets"
 SCALE = 3
 
-FRAMES = ["idle.png", "mouth.png", "chew.png", "swallow.png"]
-DIRS = ["Walk", "Run", "Laugh"]
+FRAMES = ["idle.png", "mouth.png", "chew.png", "swallow.png", "point.png", "cheer.png"]
+DIRS = ["Walk", "Run", "Laugh", "Spin"]
 
 
 def resize_premultiplied(image: Image.Image, size: tuple[int, int]) -> Image.Image:

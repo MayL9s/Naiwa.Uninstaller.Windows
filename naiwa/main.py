@@ -10,6 +10,7 @@ from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import (
     QAction,
     QActionGroup,
+    QCursor,
     QDesktopServices,
     QGuiApplication,
     QIcon,
@@ -265,7 +266,7 @@ class NaiwaApp:
 
         paths = message.get("paths") or []
         if message.get("cmd") == "feed" and paths:
-            QTimer.singleShot(150, lambda: self.pet.offer(paths))
+            QTimer.singleShot(150, lambda: self.pet.offer(paths, drop_point=QCursor.pos()))
         connection.disconnectFromServer()
 
     # ---------- 退出 ----------
