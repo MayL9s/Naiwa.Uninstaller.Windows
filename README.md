@@ -1,5 +1,16 @@
 # 奶蛙文件删除器 / Naiwa Uninstaller · Windows
 
+> ## 仅供学习使用，禁止商用或以任何形式牟利
+>
+> 本项目的代码、角色形象、动作帧、音效和打包好的安装包，**只允许学习和个人使用**。
+> 不得用于商业用途，不得转卖、付费分发、随付费产品捆绑、用于商业宣传，或以任何形式变现
+> （包括但不限于收费下载、会员专属、引流变现、公司内部部署）。
+> 角色形象与音效来自上游非商业授权（PolyForm Noncommercial 1.0.0），版权归原作者，
+> 详见 [NOTICE-assets.md](NOTICE-assets.md)。
+>
+> **For study and personal use only. Commercial use, resale, paid distribution, bundling into
+> paid products, commercial promotion, or any form of monetization is strictly prohibited.**
+
 把文件拖到它身上，它会走过来、张嘴、咀嚼、吞咽、大笑，然后把文件丢进回收站。不删东西的时候，它就是只趴在桌面上的桌宠。
 
 **Naiwa Uninstaller (Windows)** — drop a file on it and the frog walks over, chews, swallows,
@@ -12,14 +23,22 @@ desktop like a pet.
 
 A Windows rewrite of the macOS original, built in Python + PySide6 with a Chinese/English UI,
 native fullscreen detection, real Recycle Bin deletes and optional autostart.
-Code is MIT; the character art is non-commercial.
 
 [![latest release](https://img.shields.io/github/v/release/MayL9s/Naiwa.Uninstaller.Windows?label=download)](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest)
 [![platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6)](https://github.com/MayL9s/Naiwa.Uninstaller.Windows/releases/latest)
 [![python](https://img.shields.io/badge/python-3.10%2B-3776AB)](https://www.python.org/)
+[![license](https://img.shields.io/badge/license-MIT%20(code)%20%2B%20non--commercial%20(art)-red)](NOTICE-assets.md)
 
-> **代码 MIT，角色与音效为非商业授权，整个项目不可商用。**
-> 素材版权归原作者所有，详见 [NOTICE-assets.md](NOTICE-assets.md)。
+## 使用限制（请先读这一节）
+
+**仅供学习使用，禁止商用或以任何形式牟利。**
+
+- 可以：自己用、改代码、非商业地分享，保留出处和许可证。
+- 不可以：卖钱、收费下载、放进付费产品或会员权益、随硬件/服务捆绑销售、公司内部署、用于商业宣传或引流。
+- 代码是 MIT，但角色形象、动作帧、音效不是 MIT，来自上游的非商业授权（PolyForm Noncommercial 1.0.0）。
+- 因此**整个项目（含打包出来的 exe）一律不可商用**，MIT 那部分许可不构成对素材的授权。
+
+素材出处与原始许可证全文见 [NOTICE-assets.md](NOTICE-assets.md)。
 
 
 ## 这是什么
@@ -153,12 +172,15 @@ docs/                  README 用的图
 
 ## 许可
 
+**仅供学习使用，禁止商用或以任何形式牟利。**
+
 | 范围 | 许可 |
 | --- | --- |
 | 代码（`*.py`、脚本、文档） | MIT，见 [LICENSE](LICENSE) |
 | `assets/`、`assets_src/` 里的角色、动作帧、音效 | PolyForm Noncommercial 1.0.0，**仅限非商业** |
 
-整个项目**不能用于商业用途**。素材权利不属于本仓库，如果你要商用，需要自己联系原作者授权。
+整个项目**不能用于商业用途**，包括打包好的 exe、安装包和这里的压缩包。
+素材权利不属于本仓库，即使想商用也不能由我转授权——需要自己联系原作者取得许可。
 
 
 ## 致谢

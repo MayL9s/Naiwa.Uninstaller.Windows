@@ -83,12 +83,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.cancel": "取消",
         "settings.autostart_failed": "打包成 exe 并安装后才能设置开机启动。",
         "about.text": (
-            "奶蛙文件删除器 · Windows\n\n"
-            "演出参考：虾仁苗子《谁能拒绝上班召唤一只奶蛙删文件。》\n"
-            "角色素材：22hewang/naiwa-ultimate 及上游作者\n"
-            "Mac 整理版：nathanskill/naiwa-mac（99fba8d）\n"
-            "音效：wang125394/naiwa-file-deleter（MIT）\n\n"
-            "角色与音效按 PolyForm Noncommercial 1.0.0 授权，仅限非商业使用。"
+            "<p style='color:#c0392b'><b>仅供学习使用，禁止商用或以任何形式牟利。</b></p>"
+            "<p>奶蛙文件删除器 · Windows</p>"
+            "<p>演出参考：虾仁苗子《谁能拒绝上班召唤一只奶蛙删文件。》<br>"
+            "角色素材：22hewang/naiwa-ultimate 及上游作者<br>"
+            "Mac 整理版：nathanskill/naiwa-mac（99fba8d）<br>"
+            "音效：wang125394/naiwa-file-deleter（MIT）</p>"
+            "<p>角色与音效按 PolyForm Noncommercial 1.0.0 授权，仅限非商业使用。<br>"
+            "代码为 MIT，但整个项目不可商用。</p>"
         ),
     },
     "en": {
@@ -170,13 +172,16 @@ STRINGS: dict[str, dict[str, str]] = {
         "settings.cancel": "Cancel",
         "settings.autostart_failed": "Install the packaged app to enable this.",
         "about.text": (
-            "Naiwa File Deleter · Windows\n\n"
-            "Performance reference: 虾仁苗子《谁能拒绝上班召唤一只奶蛙删文件。》\n"
-            "Character art: 22hewang/naiwa-ultimate and upstream authors\n"
-            "macOS port: nathanskill/naiwa-mac (99fba8d)\n"
-            "Sound effects: wang125394/naiwa-file-deleter (MIT)\n\n"
-            "Art and sounds are licensed under PolyForm Noncommercial 1.0.0. "
-            "Non-commercial use only."
+            "<p style='color:#c0392b'><b>For study and personal use only — "
+            "commercial use or any form of monetization is prohibited.</b></p>"
+            "<p>Naiwa File Deleter · Windows</p>"
+            "<p>Performance reference: 虾仁苗子《谁能拒绝上班召唤一只奶蛙删文件。》<br>"
+            "Character art: 22hewang/naiwa-ultimate and upstream authors<br>"
+            "macOS port: nathanskill/naiwa-mac (99fba8d)<br>"
+            "Sound effects: wang125394/naiwa-file-deleter (MIT)</p>"
+            "<p>Art and sounds are licensed under PolyForm Noncommercial 1.0.0. "
+            "Non-commercial use only.<br>Code is MIT, but the project as a whole may not be "
+            "used commercially.</p>"
         ),
     },
 }
